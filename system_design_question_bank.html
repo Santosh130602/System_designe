@@ -1,0 +1,620 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.container { padding: 1rem 0; }
+.search-bar { width: 100%; padding: 10px 14px; font-size: 15px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); margin-bottom: 1.5rem; }
+.search-bar:focus { outline: none; border-color: var(--color-border-primary); }
+.stats { display: flex; gap: 12px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.stat { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 16px; flex: 1; min-width: 100px; }
+.stat-label { font-size: 12px; color: var(--color-text-secondary); }
+.stat-num { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.filter-btn { padding: 5px 12px; font-size: 13px; border: 0.5px solid var(--color-border-secondary); border-radius: 999px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.filter-btn.active { background: var(--color-background-secondary); color: var(--color-text-primary); border-color: var(--color-border-primary); font-weight: 500; }
+.section { margin-bottom: 1.5rem; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); overflow: hidden; }
+.section-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; cursor: pointer; background: var(--color-background-secondary); user-select: none; }
+.section-title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+.section-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 500; }
+.section-meta { display: flex; align-items: center; gap: 8px; }
+.q-count { font-size: 12px; color: var(--color-text-secondary); }
+.chevron { font-size: 12px; color: var(--color-text-tertiary); transition: transform 0.2s; }
+.chevron.open { transform: rotate(90deg); }
+.section-body { display: none; }
+.section-body.open { display: block; }
+.sub-section { border-top: 0.5px solid var(--color-border-tertiary); }
+.sub-header { padding: 10px 18px; font-size: 13px; font-weight: 500; color: var(--color-text-secondary); background: var(--color-background-primary); cursor: pointer; display: flex; justify-content: space-between; }
+.sub-header:hover { background: var(--color-background-secondary); }
+.q-list { display: none; padding: 8px 18px 12px 36px; }
+.q-list.open { display: block; }
+.q-item { font-size: 13px; color: var(--color-text-primary); padding: 5px 0; border-bottom: 0.5px solid var(--color-border-tertiary); line-height: 1.5; }
+.q-item:last-child { border-bottom: none; }
+.no-results { text-align: center; padding: 2rem; color: var(--color-text-secondary); font-size: 14px; }
+</style>
+<div class="container">
+<h2 class="sr-only">System Design Complete Question Bank — all topics with search and filter</h2>
+
+<input class="search-bar" type="text" placeholder="Search any question or topic..." id="searchInput" oninput="filterQuestions()">
+
+<div class="stats">
+  <div class="stat"><div class="stat-label">Total questions</div><div class="stat-num" id="totalQ">0</div></div>
+  <div class="stat"><div class="stat-label">Topics covered</div><div class="stat-num">12</div></div>
+  <div class="stat"><div class="stat-label">Visible</div><div class="stat-num" id="visibleQ">0</div></div>
+</div>
+
+<div class="filters">
+  <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+  <button class="filter-btn" onclick="setFilter('basics',this)">Basics</button>
+  <button class="filter-btn" onclick="setFilter('advanced',this)">Advanced</button>
+  <button class="filter-btn" onclick="setFilter('scenario',this)">Scenario</button>
+  <button class="filter-btn" onclick="setFilter('comparison',this)">Comparison</button>
+</div>
+
+<div id="sections-container"></div>
+<div class="no-results" id="noResults" style="display:none;">No questions match your search.</div>
+</div>
+
+<script>
+const data = [
+  {
+    id: "foundations", title: "Foundations & Scalability", color: "#0C447C", bg: "#E6F1FB",
+    subs: [
+      { name: "System design basics", qs: [
+        {t:"basics", q:"What is system design and why is it important?"},
+        {t:"basics", q:"What is the difference between functional and non-functional requirements?"},
+        {t:"basics", q:"What are common bottlenecks in system design?"},
+        {t:"basics", q:"How do trade-offs play a role in system design?"},
+        {t:"basics", q:"What is the difference between monolithic and distributed systems?"},
+      ]},
+      { name: "Vertical vs horizontal scaling", qs: [
+        {t:"basics", q:"What is vertical scaling (scale-up) vs horizontal scaling (scale-out)?"},
+        {t:"comparison", q:"What are the advantages and disadvantages of each scaling type?"},
+        {t:"basics", q:"What is load balancing and how does it help horizontal scaling?"},
+        {t:"basics", q:"What is auto-scaling?"},
+        {t:"advanced", q:"How does database scaling differ from application scaling?"},
+        {t:"scenario", q:"How would you scale a system handling 1 million users?"},
+        {t:"scenario", q:"How would you scale a write-heavy vs read-heavy system?"},
+      ]},
+      { name: "Reliability, fault tolerance & HA", qs: [
+        {t:"basics", q:"What is the difference between reliability and fault tolerance?"},
+        {t:"basics", q:"What is a single point of failure (SPOF)?"},
+        {t:"basics", q:"What is active-active vs active-passive setup?"},
+        {t:"advanced", q:"What is the circuit breaker pattern?"},
+        {t:"advanced", q:"What is idempotency and why is it important?"},
+        {t:"basics", q:"What is SLA, SLO, and SLI?"},
+        {t:"basics", q:"What does 99.9% uptime mean in minutes of downtime?"},
+        {t:"advanced", q:"What techniques improve availability?"},
+        {t:"scenario", q:"How would you design a fault-tolerant payment system?"},
+        {t:"scenario", q:"How do companies like Amazon or Google achieve high availability?"},
+      ]},
+      { name: "Latency vs throughput", qs: [
+        {t:"basics", q:"What is the difference between latency, throughput, and bandwidth?"},
+        {t:"comparison", q:"Can a system have low latency but low throughput? Give an example."},
+        {t:"basics", q:"What is tail latency?"},
+        {t:"basics", q:"What is batching and how does it help throughput?"},
+        {t:"scenario", q:"Would you prioritize latency or throughput for: video streaming, online gaming, payment systems?"},
+      ]},
+      { name: "CAP theorem", qs: [
+        {t:"basics", q:"What is the CAP theorem?"},
+        {t:"basics", q:"Why can't a distributed system guarantee all three properties?"},
+        {t:"comparison", q:"What does it mean to choose CP vs AP?"},
+        {t:"advanced", q:"What is strong consistency vs eventual consistency?"},
+        {t:"advanced", q:"What is quorum?"},
+        {t:"scenario", q:"Design a banking system — CP or AP and why?"},
+        {t:"scenario", q:"Design a social media feed — CP or AP and why?"},
+      ]},
+    ]
+  },
+  {
+    id: "networking", title: "Networking & Protocols", color: "#3B6D11", bg: "#EAF3DE",
+    subs: [
+      { name: "HTTP / HTTPS", qs: [
+        {t:"basics", q:"What is the difference between HTTP and HTTPS?"},
+        {t:"basics", q:"What does 'stateless protocol' mean?"},
+        {t:"basics", q:"What are HTTP methods and status codes?"},
+        {t:"advanced", q:"What is HTTP/1.1 vs HTTP/2 vs HTTP/3?"},
+        {t:"advanced", q:"What happens during the TLS handshake?"},
+        {t:"advanced", q:"What is CORS and why does it exist?"},
+        {t:"scenario", q:"How do browsers load a webpage step-by-step?"},
+        {t:"scenario", q:"How would you debug a slow HTTP request?"},
+      ]},
+      { name: "TCP vs UDP", qs: [
+        {t:"basics", q:"What is the main difference between TCP and UDP?"},
+        {t:"basics", q:"What is the TCP 3-way handshake?"},
+        {t:"basics", q:"What is flow control and congestion control in TCP?"},
+        {t:"comparison", q:"When is UDP preferred over TCP? Give real examples."},
+        {t:"scenario", q:"Why does video streaming use UDP while web apps use TCP?"},
+      ]},
+      { name: "DNS", qs: [
+        {t:"basics", q:"What happens when you type a URL in a browser?"},
+        {t:"basics", q:"What is recursive vs iterative DNS query?"},
+        {t:"basics", q:"What is an A record, CNAME, MX record, and TTL?"},
+        {t:"advanced", q:"What is DNS load balancing and Anycast routing?"},
+        {t:"scenario", q:"How would you design a scalable DNS system like Cloudflare?"},
+      ]},
+      { name: "Load balancers", qs: [
+        {t:"basics", q:"What is the difference between Layer 4 and Layer 7 load balancing?"},
+        {t:"basics", q:"What are round-robin, least connections, and IP hashing algorithms?"},
+        {t:"advanced", q:"What is SSL termination at a load balancer?"},
+        {t:"advanced", q:"What is session persistence (sticky sessions)?"},
+        {t:"scenario", q:"When would you use L4 vs L7 load balancing?"},
+        {t:"scenario", q:"How do you avoid a load balancer becoming a bottleneck?"},
+      ]},
+      { name: "Reverse proxies", qs: [
+        {t:"basics", q:"What is the difference between a forward proxy and a reverse proxy?"},
+        {t:"basics", q:"What is rate limiting at the reverse proxy level?"},
+        {t:"advanced", q:"What is an API gateway vs a reverse proxy?"},
+        {t:"scenario", q:"How would you design a reverse proxy for a microservices system?"},
+      ]},
+    ]
+  },
+  {
+    id: "caching", title: "Caching & CDN", color: "#854F0B", bg: "#FAEEDA",
+    subs: [
+      { name: "Caching fundamentals", qs: [
+        {t:"basics", q:"What is cache hit vs cache miss?"},
+        {t:"basics", q:"What is cache-aside (lazy loading)?"},
+        {t:"advanced", q:"What is cache stampede, cache penetration, and cache avalanche?"},
+        {t:"advanced", q:"What is the hot key problem in caching?"},
+        {t:"scenario", q:"What data should NOT be cached?"},
+      ]},
+      { name: "Redis vs Memcached", qs: [
+        {t:"comparison", q:"What are the key differences between Redis and Memcached?"},
+        {t:"basics", q:"What data structures does Redis support?"},
+        {t:"advanced", q:"What is Redis persistence (RDB vs AOF)?"},
+        {t:"advanced", q:"What is Redis clustering and consistent hashing?"},
+        {t:"scenario", q:"When would you choose Redis over Memcached?"},
+        {t:"scenario", q:"How do you design a caching layer using Redis?"},
+      ]},
+      { name: "Cache invalidation & write policies", qs: [
+        {t:"basics", q:"Why is cache invalidation hard?"},
+        {t:"basics", q:"What is write-through vs write-back vs write-around caching?"},
+        {t:"comparison", q:"Which write strategy is safer? Which is faster? Which risks data loss?"},
+        {t:"advanced", q:"What is eventual consistency in caching?"},
+        {t:"scenario", q:"Which write strategy would you use for a banking system vs social media feed?"},
+        {t:"scenario", q:"How would you invalidate cache in a social media app?"},
+      ]},
+      { name: "CDN", qs: [
+        {t:"basics", q:"What is a CDN and what type of content does it serve?"},
+        {t:"basics", q:"What are edge servers vs origin servers?"},
+        {t:"advanced", q:"What is dynamic vs static content in a CDN?"},
+        {t:"advanced", q:"What is CDN invalidation?"},
+        {t:"scenario", q:"How does CDN help during traffic spikes?"},
+        {t:"scenario", q:"How would you integrate a CDN with backend Redis caching?"},
+      ]},
+    ]
+  },
+  {
+    id: "databases", title: "Databases", color: "#993556", bg: "#FBEAF0",
+    subs: [
+      { name: "SQL databases", qs: [
+        {t:"basics", q:"What are ACID properties?"},
+        {t:"basics", q:"What is normalization (1NF, 2NF, 3NF)?"},
+        {t:"basics", q:"What are joins (INNER, LEFT, RIGHT)?"},
+        {t:"advanced", q:"What is query optimization and the query planner?"},
+        {t:"advanced", q:"What is locking and deadlock in SQL?"},
+        {t:"scenario", q:"How would you design a schema for an e-commerce system?"},
+        {t:"scenario", q:"How do you optimize a slow SQL query?"},
+      ]},
+      { name: "NoSQL databases", qs: [
+        {t:"basics", q:"What are the four types of NoSQL databases?"},
+        {t:"basics", q:"What is BASE vs ACID?"},
+        {t:"comparison", q:"SQL vs NoSQL — when to use each?"},
+        {t:"advanced", q:"What is partition key and clustering key in Cassandra?"},
+        {t:"advanced", q:"What is tunable consistency?"},
+        {t:"scenario", q:"When would you choose MongoDB vs Cassandra?"},
+        {t:"scenario", q:"How would you design a large-scale logging system?"},
+      ]},
+      { name: "Indexing", qs: [
+        {t:"basics", q:"Why do we need indexing and how does it improve performance?"},
+        {t:"basics", q:"What is a B-tree index vs hash index?"},
+        {t:"basics", q:"What is a clustered vs non-clustered index?"},
+        {t:"advanced", q:"What is a composite index and covering index?"},
+        {t:"advanced", q:"What is the EXPLAIN plan?"},
+        {t:"scenario", q:"Which columns should you index? When should you NOT index?"},
+      ]},
+      { name: "Replication", qs: [
+        {t:"basics", q:"What is primary-replica (master-slave) vs multi-master replication?"},
+        {t:"basics", q:"What is synchronous vs asynchronous replication?"},
+        {t:"advanced", q:"What is replication lag and how do you handle it?"},
+        {t:"advanced", q:"What is quorum-based replication?"},
+        {t:"scenario", q:"How would you scale a read-heavy system using replication?"},
+      ]},
+      { name: "Sharding", qs: [
+        {t:"basics", q:"What is sharding and what is a shard key?"},
+        {t:"basics", q:"What is range-based vs hash-based vs directory-based sharding?"},
+        {t:"advanced", q:"What is the hotspot problem in sharding?"},
+        {t:"advanced", q:"What is consistent hashing?"},
+        {t:"advanced", q:"What is re-sharding and when does it happen?"},
+        {t:"comparison", q:"Sharding vs replication — differences and when to combine them?"},
+        {t:"scenario", q:"How would you shard a user database of 1 billion users?"},
+      ]},
+    ]
+  },
+  {
+    id: "messaging", title: "Message Queues & Events", color: "#534AB7", bg: "#EEEDFE",
+    subs: [
+      { name: "Message queue fundamentals", qs: [
+        {t:"basics", q:"What is a message queue and what problems does it solve?"},
+        {t:"basics", q:"What is a queue vs a topic?"},
+        {t:"basics", q:"What is at-most-once, at-least-once, and exactly-once delivery?"},
+        {t:"advanced", q:"What is backpressure?"},
+        {t:"advanced", q:"What is a dead-letter queue (DLQ)?"},
+        {t:"scenario", q:"When should you use a message queue? When should you NOT?"},
+      ]},
+      { name: "Kafka", qs: [
+        {t:"basics", q:"What is a Kafka topic, partition, and offset?"},
+        {t:"basics", q:"What is a consumer group in Kafka?"},
+        {t:"advanced", q:"Why is Kafka fast? How does it ensure durability?"},
+        {t:"advanced", q:"What is log compaction and retention policy?"},
+        {t:"advanced", q:"What is exactly-once processing in Kafka?"},
+        {t:"scenario", q:"How would you design a real-time analytics system using Kafka?"},
+        {t:"scenario", q:"When should you use Kafka over RabbitMQ?"},
+      ]},
+      { name: "RabbitMQ", qs: [
+        {t:"basics", q:"What is an exchange, queue, binding, and routing key in RabbitMQ?"},
+        {t:"basics", q:"What is direct, fanout, topic, and headers exchange?"},
+        {t:"advanced", q:"What is message persistence and dead-letter exchange?"},
+        {t:"scenario", q:"When would you choose RabbitMQ over Kafka?"},
+        {t:"scenario", q:"How would you design a task queue using RabbitMQ?"},
+      ]},
+      { name: "Amazon SQS", qs: [
+        {t:"basics", q:"What is the difference between SQS Standard and FIFO queues?"},
+        {t:"basics", q:"What is visibility timeout and message retention period?"},
+        {t:"advanced", q:"How do you handle duplicate messages in SQS?"},
+        {t:"scenario", q:"When would you use SQS over Kafka or RabbitMQ?"},
+        {t:"scenario", q:"How would you design a serverless system using SQS?"},
+      ]},
+      { name: "Event-driven architecture", qs: [
+        {t:"basics", q:"What is event-driven architecture and the pub/sub model?"},
+        {t:"basics", q:"What is event sourcing?"},
+        {t:"advanced", q:"What is CQRS (Command Query Responsibility Segregation)?"},
+        {t:"advanced", q:"What is idempotent consumer and event replay?"},
+        {t:"comparison", q:"What are the advantages and disadvantages of event-driven systems?"},
+        {t:"scenario", q:"Design a notification system using pub/sub."},
+        {t:"scenario", q:"How would you debug an event-driven system?"},
+      ]},
+    ]
+  },
+  {
+    id: "microservices", title: "Microservices Architecture", color: "#0F6E56", bg: "#E1F5EE",
+    subs: [
+      { name: "Microservices fundamentals", qs: [
+        {t:"basics", q:"How is microservices architecture different from monolithic?"},
+        {t:"basics", q:"What is bounded context?"},
+        {t:"advanced", q:"What is service orchestration vs choreography?"},
+        {t:"advanced", q:"What is database-per-service and why is it important?"},
+        {t:"comparison", q:"When should you use microservices vs monolith?"},
+        {t:"scenario", q:"How would you migrate from a monolith to microservices?"},
+      ]},
+      { name: "REST vs gRPC", qs: [
+        {t:"basics", q:"What is REST? What is gRPC?"},
+        {t:"basics", q:"What is Protocol Buffers (Protobuf)?"},
+        {t:"comparison", q:"REST vs gRPC — performance, ease of debugging, use case differences?"},
+        {t:"advanced", q:"What is streaming in gRPC?"},
+        {t:"scenario", q:"When would you choose gRPC for internal microservices communication?"},
+      ]},
+      { name: "API gateway", qs: [
+        {t:"basics", q:"What is an API Gateway and how does it differ from a load balancer?"},
+        {t:"basics", q:"What is request routing, rate limiting, and authentication at the gateway?"},
+        {t:"advanced", q:"What is BFF (Backend for Frontend)?"},
+        {t:"advanced", q:"How do you avoid the API gateway becoming a single point of failure?"},
+        {t:"scenario", q:"How would you design an API gateway for millions of users?"},
+      ]},
+      { name: "Service discovery", qs: [
+        {t:"basics", q:"What is a service registry?"},
+        {t:"basics", q:"What is client-side vs server-side discovery?"},
+        {t:"advanced", q:"What is the heartbeat mechanism in service discovery?"},
+        {t:"scenario", q:"What happens if service discovery fails?"},
+        {t:"scenario", q:"How do services find each other in a dynamic, auto-scaling system?"},
+      ]},
+    ]
+  },
+  {
+    id: "containers", title: "Docker, Kubernetes & Service Mesh", color: "#A32D2D", bg: "#FCEBEB",
+    subs: [
+      { name: "Docker", qs: [
+        {t:"basics", q:"What is a Dockerfile, Docker image, and Docker registry?"},
+        {t:"basics", q:"What are layers in Docker images?"},
+        {t:"advanced", q:"What is a multi-stage Docker build?"},
+        {t:"scenario", q:"How do you optimize Docker image size?"},
+        {t:"scenario", q:"How do you debug a failing container?"},
+      ]},
+      { name: "Kubernetes", qs: [
+        {t:"basics", q:"What is a Pod, Node, Deployment, and Cluster in Kubernetes?"},
+        {t:"basics", q:"What is the difference between ClusterIP, NodePort, and LoadBalancer services?"},
+        {t:"advanced", q:"What is the Kubernetes control plane and etcd?"},
+        {t:"advanced", q:"What is Horizontal Pod Autoscaler (HPA)?"},
+        {t:"advanced", q:"What is a rolling update vs canary deployment in Kubernetes?"},
+        {t:"scenario", q:"How would you deploy microservices on Kubernetes?"},
+        {t:"scenario", q:"How does Kubernetes handle node failures?"},
+      ]},
+      { name: "Container networking", qs: [
+        {t:"basics", q:"What is bridge, host, and overlay network in Docker?"},
+        {t:"advanced", q:"What is CNI (Container Network Interface)?"},
+        {t:"advanced", q:"How do pods communicate across nodes in Kubernetes?"},
+        {t:"scenario", q:"How do you secure container networking?"},
+      ]},
+      { name: "Service mesh (Istio, Linkerd)", qs: [
+        {t:"basics", q:"What is a service mesh and what problems does it solve?"},
+        {t:"basics", q:"What is a sidecar proxy?"},
+        {t:"advanced", q:"What is mTLS (mutual TLS) in service mesh?"},
+        {t:"advanced", q:"What is canary deployment and circuit breaking in service mesh?"},
+        {t:"comparison", q:"When do you need a service mesh vs just an API gateway?"},
+        {t:"scenario", q:"How does a service mesh help debugging in microservices?"},
+      ]},
+    ]
+  },
+  {
+    id: "distributed", title: "Distributed System Patterns", color: "#3C3489", bg: "#EEEDFE",
+    subs: [
+      { name: "Leader election", qs: [
+        {t:"basics", q:"What is leader election and why do distributed systems need a leader?"},
+        {t:"basics", q:"What is split-brain problem?"},
+        {t:"advanced", q:"How does Raft handle leader election?"},
+        {t:"scenario", q:"What happens during network partition in leader election?"},
+        {t:"scenario", q:"How would you design leader election in a cluster?"},
+      ]},
+      { name: "Consensus algorithms (Raft, Paxos)", qs: [
+        {t:"basics", q:"What is consensus in distributed systems?"},
+        {t:"basics", q:"What are the roles in Raft (leader, follower, candidate)?"},
+        {t:"basics", q:"What are the phases of Paxos?"},
+        {t:"comparison", q:"Raft vs Paxos — why is Raft easier to understand?"},
+        {t:"advanced", q:"What is linearizability?"},
+        {t:"advanced", q:"What is safety vs liveness?"},
+        {t:"scenario", q:"How would you implement consensus in a distributed database?"},
+      ]},
+      { name: "Distributed locks", qs: [
+        {t:"basics", q:"What is a distributed lock and why do we need it?"},
+        {t:"advanced", q:"How do you implement distributed locks using Redis (Redlock)?"},
+        {t:"advanced", q:"What is a fencing token and why is it important?"},
+        {t:"advanced", q:"What is lock expiration and lease-based locking?"},
+        {t:"scenario", q:"How would you prevent duplicate job execution across services?"},
+        {t:"scenario", q:"What happens if a node holding a lock crashes?"},
+      ]},
+      { name: "Event sourcing & CQRS", qs: [
+        {t:"basics", q:"What is event sourcing and how is it different from CRUD?"},
+        {t:"basics", q:"What is an append-only event store?"},
+        {t:"advanced", q:"What is snapshotting in event sourcing?"},
+        {t:"advanced", q:"How does event sourcing work with CQRS?"},
+        {t:"advanced", q:"How do you handle schema evolution in event sourcing?"},
+        {t:"scenario", q:"How would you design a banking ledger using event sourcing?"},
+        {t:"scenario", q:"When should you NOT use event sourcing?"},
+      ]},
+    ]
+  },
+  {
+    id: "security", title: "Security", color: "#633806", bg: "#FAEEDA",
+    subs: [
+      { name: "Authentication & authorization", qs: [
+        {t:"basics", q:"What is the difference between authentication and authorization?"},
+        {t:"basics", q:"What is RBAC vs ABAC?"},
+        {t:"basics", q:"What is SSO (Single Sign-On)?"},
+        {t:"advanced", q:"What is stateless authentication?"},
+        {t:"scenario", q:"How would you design a login/signup system?"},
+        {t:"scenario", q:"How do you prevent unauthorized access to APIs?"},
+      ]},
+      { name: "OAuth & JWT", qs: [
+        {t:"basics", q:"What are the three parts of a JWT?"},
+        {t:"basics", q:"What is OAuth authorization code flow?"},
+        {t:"comparison", q:"Session vs JWT — when to use each?"},
+        {t:"advanced", q:"What is a refresh token and token revocation?"},
+        {t:"advanced", q:"What are common JWT vulnerabilities?"},
+        {t:"scenario", q:"How would you design Google login (OAuth) for your app?"},
+      ]},
+      { name: "Encryption (TLS / HTTPS)", qs: [
+        {t:"basics", q:"What is symmetric vs asymmetric encryption?"},
+        {t:"basics", q:"What happens during the TLS handshake?"},
+        {t:"advanced", q:"What is perfect forward secrecy?"},
+        {t:"advanced", q:"What is HSTS?"},
+        {t:"scenario", q:"How does HTTPS prevent MITM attacks?"},
+        {t:"scenario", q:"What happens if TLS is misconfigured?"},
+      ]},
+      { name: "Rate limiting & DoS protection", qs: [
+        {t:"basics", q:"What is the difference between token bucket and leaky bucket algorithms?"},
+        {t:"basics", q:"What is fixed window vs sliding window rate limiting?"},
+        {t:"basics", q:"What is DoS vs DDoS?"},
+        {t:"advanced", q:"What is distributed rate limiting?"},
+        {t:"scenario", q:"How would you design rate limiting for a public API?"},
+        {t:"scenario", q:"How would you protect login endpoints from brute-force attacks?"},
+      ]},
+    ]
+  },
+  {
+    id: "design-patterns", title: "Design Patterns (System Level)", color: "#0C447C", bg: "#E6F1FB",
+    subs: [
+      { name: "Resilience patterns", qs: [
+        {t:"basics", q:"What is the circuit breaker pattern?"},
+        {t:"basics", q:"What is the retry pattern? What is exponential backoff?"},
+        {t:"basics", q:"What is the bulkhead pattern?"},
+        {t:"basics", q:"What is the timeout pattern?"},
+        {t:"advanced", q:"How do you handle cascading failures using these patterns?"},
+        {t:"scenario", q:"When would you use circuit breaker vs retry in a microservice?"},
+      ]},
+      { name: "Data patterns", qs: [
+        {t:"basics", q:"What is the saga pattern for distributed transactions?"},
+        {t:"basics", q:"What is the outbox pattern?"},
+        {t:"advanced", q:"What is 2-phase commit (2PC) and why is it problematic at scale?"},
+        {t:"advanced", q:"Saga vs 2PC — when to use each?"},
+        {t:"scenario", q:"How do you maintain consistency across services without 2PC?"},
+        {t:"scenario", q:"Design an order + payment flow using the saga pattern."},
+      ]},
+      { name: "Scalability patterns", qs: [
+        {t:"basics", q:"What is the strangler fig pattern?"},
+        {t:"basics", q:"What is CQRS pattern?"},
+        {t:"advanced", q:"What is the sidecar pattern?"},
+        {t:"advanced", q:"What is the ambassador pattern?"},
+        {t:"scenario", q:"How do you use the strangler fig pattern to migrate a monolith?"},
+      ]},
+      { name: "Deployment patterns", qs: [
+        {t:"basics", q:"What is blue-green deployment?"},
+        {t:"basics", q:"What is canary deployment?"},
+        {t:"basics", q:"What is a feature flag?"},
+        {t:"advanced", q:"What is zero-downtime deployment?"},
+        {t:"scenario", q:"How do you safely roll back a failed deployment?"},
+        {t:"scenario", q:"How do you release a feature to 5% of users first?"},
+      ]},
+    ]
+  },
+  {
+    id: "observability", title: "Observability & CI/CD", color: "#3B6D11", bg: "#EAF3DE",
+    subs: [
+      { name: "Logging, monitoring, tracing", qs: [
+        {t:"basics", q:"What is logging vs monitoring vs tracing?"},
+        {t:"basics", q:"What is structured logging?"},
+        {t:"basics", q:"What is distributed tracing? What is a trace vs span?"},
+        {t:"advanced", q:"What is Prometheus, Grafana, and Jaeger?"},
+        {t:"scenario", q:"How would you debug a slow API in a microservices system?"},
+        {t:"scenario", q:"How do you detect failures before users notice?"},
+      ]},
+      { name: "CI/CD pipelines", qs: [
+        {t:"basics", q:"What is continuous integration vs continuous deployment?"},
+        {t:"advanced", q:"What is pipeline automation?"},
+        {t:"scenario", q:"How do you deploy without downtime?"},
+        {t:"scenario", q:"How do you handle a failed deployment in production?"},
+      ]},
+    ]
+  },
+  {
+    id: "advanced-topics", title: "Advanced Topics", color: "#993C1D", bg: "#FAECE7",
+    subs: [
+      { name: "Search systems", qs: [
+        {t:"basics", q:"What is full-text search and an inverted index?"},
+        {t:"basics", q:"What is relevance scoring?"},
+        {t:"advanced", q:"What is sharding in Elasticsearch?"},
+        {t:"scenario", q:"Design a search system — how do you handle typo tolerance?"},
+        {t:"scenario", q:"How would you scale search to billions of documents?"},
+      ]},
+      { name: "Distributed ID generation", qs: [
+        {t:"basics", q:"Why do we need unique IDs in distributed systems?"},
+        {t:"basics", q:"What is UUID vs Snowflake ID?"},
+        {t:"advanced", q:"What are the trade-offs in distributed ID generation?"},
+        {t:"scenario", q:"How would you generate globally unique IDs at scale?"},
+      ]},
+      { name: "Batch vs stream processing", qs: [
+        {t:"basics", q:"What is batch processing vs stream processing?"},
+        {t:"comparison", q:"When should you choose batch over streaming?"},
+        {t:"advanced", q:"What is windowing in stream processing?"},
+        {t:"scenario", q:"Design a real-time analytics pipeline."},
+      ]},
+      { name: "File & blob storage", qs: [
+        {t:"basics", q:"What is object/blob storage?"},
+        {t:"basics", q:"What is chunking in file upload systems?"},
+        {t:"advanced", q:"How does Amazon S3 store and replicate objects?"},
+        {t:"scenario", q:"Design a file upload system for large files (video, docs)."},
+      ]},
+    ]
+  },
+];
+
+let currentFilter = 'all';
+let searchTerm = '';
+const tagMap = { basics: "Basics", advanced: "Advanced", scenario: "Scenario", comparison: "Comparison" };
+
+function countAll() {
+  let total = 0;
+  data.forEach(s => s.subs.forEach(sub => total += sub.qs.length));
+  return total;
+}
+
+function buildUI() {
+  const container = document.getElementById('sections-container');
+  const total = countAll();
+  document.getElementById('totalQ').textContent = total;
+  document.getElementById('visibleQ').textContent = total;
+  container.innerHTML = '';
+  data.forEach((section, si) => {
+    const sec = document.createElement('div');
+    sec.className = 'section';
+    sec.dataset.id = section.id;
+    let allQ = [];
+    section.subs.forEach(s => s.qs.forEach(q => allQ.push(q.q)));
+    sec.innerHTML = `
+      <div class="section-header" onclick="toggleSection('${section.id}')">
+        <div class="section-title">
+          <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${section.color}"></span>
+          ${section.title}
+        </div>
+        <div class="section-meta">
+          <span class="q-count" id="count-${section.id}">${allQ.length} questions</span>
+          <span class="chevron" id="chev-${section.id}">&#9654;</span>
+        </div>
+      </div>
+      <div class="section-body" id="body-${section.id}">
+        ${section.subs.map((sub, subi) => `
+          <div class="sub-section">
+            <div class="sub-header" onclick="toggleSub('${section.id}-${subi}')">
+              ${sub.name}
+              <span id="subcount-${section.id}-${subi}" style="font-size:12px;color:var(--color-text-tertiary)">${sub.qs.length}</span>
+            </div>
+            <div class="q-list" id="sub-${section.id}-${subi}">
+              ${sub.qs.map((q,qi) => `<div class="q-item" data-type="${q.t}" data-text="${q.q.toLowerCase()}">${qi+1}. ${q.q}</div>`).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    container.appendChild(sec);
+  });
+}
+
+function toggleSection(id) {
+  const body = document.getElementById('body-' + id);
+  const chev = document.getElementById('chev-' + id);
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  chev.classList.toggle('open', !isOpen);
+}
+
+function toggleSub(id) {
+  const el = document.getElementById('sub-' + id);
+  el.classList.toggle('open');
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyFilters();
+}
+
+function filterQuestions() {
+  searchTerm = document.getElementById('searchInput').value.toLowerCase();
+  applyFilters();
+}
+
+function applyFilters() {
+  let visible = 0;
+  data.forEach((section, si) => {
+    let secVisible = 0;
+    section.subs.forEach((sub, subi) => {
+      let subVisible = 0;
+      const items = document.querySelectorAll(`#sub-${section.id}-${subi} .q-item`);
+      items.forEach(item => {
+        const matchFilter = currentFilter === 'all' || item.dataset.type === currentFilter;
+        const matchSearch = searchTerm === '' || item.dataset.text.includes(searchTerm);
+        const show = matchFilter && matchSearch;
+        item.style.display = show ? '' : 'none';
+        if (show) { subVisible++; secVisible++; visible++; }
+      });
+      const subcountEl = document.getElementById(`subcount-${section.id}-${subi}`);
+      if (subcountEl) subcountEl.textContent = subVisible;
+      const subList = document.getElementById(`sub-${section.id}-${subi}`);
+      if (searchTerm && subVisible > 0) { subList.classList.add('open'); }
+      else if (searchTerm && subVisible === 0) { subList.classList.remove('open'); }
+    });
+    const countEl = document.getElementById(`count-${section.id}`);
+    if (countEl) countEl.textContent = secVisible + ' questions';
+    const sectionEl = document.querySelector(`.section[data-id="${section.id}"]`);
+    sectionEl.style.display = secVisible === 0 ? 'none' : '';
+    if (searchTerm && secVisible > 0) {
+      document.getElementById('body-' + section.id).classList.add('open');
+      document.getElementById('chev-' + section.id).classList.add('open');
+    }
+  });
+  document.getElementById('visibleQ').textContent = visible;
+  document.getElementById('noResults').style.display = visible === 0 ? 'block' : 'none';
+}
+
+buildUI();
+</script>
